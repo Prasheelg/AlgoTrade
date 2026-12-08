@@ -393,9 +393,9 @@ description below uses NIFTY's numbers.
   net credit. A roll in moves the short only back to that distance (75 pts beyond the level, rounded outward;
   the fresh entry's strike if that is farther out), never straight to the fresh entry's strike. A roll out uses
   the full entry rule. Every roll needs POP > 75%; otherwise a threatened side is closed. At
-  least 2 minutes between rolls, none after 14:30 (a threatened side is closed instead).
+  least 2 minutes between rolls, none after 15:00 (a threatened side is closed instead).
 - **Daily loss cap:** fills' cash + open legs at mid − charges ≤ −₹2,600 (`CONDOR_LOSS_CAP`) closes everything
-  for the day (checked every 3 s). **From 15:00** all legs are squared off, shorts first, then wings.
+  for the day (checked every 3 s). **From 15:14** all legs are squared off, shorts first, then wings.
 - **Modes** (top of the tab): **Paper** (default) fills at the bid / ask with no orders, so you can watch it for a
   few expiries; **Live** places MIS marketable limits on Kotak (re-priced up to 4 times) and opens or rolls only
   while that index's own **Auto-trade** switch in the tab is ON (never needed to close). That switch is separate from the
@@ -405,17 +405,17 @@ description below uses NIFTY's numbers.
   anywhere.
 - **Live position** (shown while legs are open, refreshed every 2 s): each leg's entry price, bid, ask, mark (mid)
   and P&L, with the open legs' total. **Close put side** / **Close call side** buy back that short and then sell
-  its wing; **Close** on a short leg buys back just that short (its wing stays until you close it or 15:00); a wing
+  its wing; **Close** on a short leg buys back just that short (its wing stays until you close it or 15:14); a wing
   can't be closed alone, as its short would be uncovered. **Close all legs** exits everything (shorts first).
   These need a device that may trade, close in the position's own mode (paper or live), and are posted to Telegram;
   the engine keeps managing whatever is left.
 - **Rule settings** (folded section in the tab): a switch for each rule that can be turned off, all **on** by
   default. Entry filters: event days, VIX rise, IV percentile, OI walls not unwinding, POP > 75%, and the two
   checks (VIX 11–20, VIX above HV10). Strike candidates: 0.16 delta, 1SD level, OI wall (at least one stays on).
-  Management: roll out, roll in, roll when a wall moves, close a threatened side after 14:30, daily loss cap
+  Management: roll out, roll in, roll when a wall moves, close a threatened side after 15:00, daily loss cap
   (asks to confirm before it goes off). Each index keeps its own switches. A rule that is off is still shown in the rule check, struck through, but
   never blocks or acts. Locked (always on): expiry day only, 1 lot with the index's fixed wings, entry 09:45–10:15, 1SD A vs B,
-  strikes in the chain with two-sided quotes, wings first / shorts closed first, the 15:00–15:15 square-off.
+  strikes in the chain with two-sided quotes, wings first / shorts closed first, the 15:14–15:15 square-off.
   Changes need a device that may trade and are posted to Telegram.
 - **Event days:** the list at the bottom of the tab (`data/condor_skip.json`, shared by all three indices); add RBI policy, Budget, election
   results and the like each month.

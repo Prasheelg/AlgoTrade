@@ -4,7 +4,7 @@ Each index is its own book (mode, Auto-trade switch, rules, position, log), trad
 (NIFTY weekly, SENSEX weekly on BSE, BANKNIFTY monthly). The numbers below are NIFTY's; BANKNIFTY and SENSEX
 scale the strike step, wing, roll buffers and loss cap to their price (SPECS); India VIX filters all three.
 One lot: buy two wings 50 points outside two short strikes, sell the shorts,
-manage the position all day, square off from 15:00. The rules (locked unless marked "check", which is logged
+manage the position all day, square off from 15:14. The rules (locked unless marked "check", which is logged
 but never blocks):
 - Day filters: expiry day, not an event day (skip list), VIX up no more than 5% on the day, India VIX's IV
   percentile (252 days) between 30 and 85; checks: VIX 11-20, VIX above HV10 (Nifty's 10-day realised vol).
@@ -18,10 +18,10 @@ but never blocks):
 - Every minute the targets are worked out again. A side rolls out as soon as its 1SD level passes the short
   strike, so a short is never left inside the expected move (or when its OI wall has moved past it), and in when the short strike is 75+ points beyond the level
   and the roll brings in a net credit. A roll in moves the short only to 75 pts beyond the level (rounded
-  outward), or to the fresh entry's strike if that is farther out; at least 2 minutes between rolls, none after 14:30 (a threatened side
+  outward), or to the fresh entry's strike if that is farther out; at least 2 minutes between rolls, none after 15:00 (a threatened side
   is closed instead). A roll that can't meet POP > 75% closes that side.
 - Daily loss cap: cash from every fill + open legs at mid - charges <= -CONDOR_LOSS_CAP closes everything and
-  stops for the day (checked every few seconds). From 15:00 everything is squared off: shorts first, then wings.
+  stops for the day (checked every few seconds). From 15:14 everything is squared off: shorts first, then wings.
 Orders: bought legs always before sold ones (wings first in, shorts first out), marketable limits off the best
 bid / ask, re-priced up to 4 times. Modes: "paper" (default: fills at the bid / ask, no orders), "live" (real
 MIS orders; also needs the condor's own Auto-trade switch ON to open or roll, never to close; the dashboard's
@@ -42,8 +42,8 @@ STEP = 50                    # strike rounding
 WING = 50                    # long strike = short strike +/- WING, never changed
 LOTS = 1
 ENTRY_FROM, ENTRY_TO = time(9, 45), time(10, 15)
-ROLL_UNTIL = time(14, 30)
-EXIT_FROM, EXIT_BY = time(15, 0), time(15, 15)
+ROLL_UNTIL = time(15, 0)
+EXIT_FROM, EXIT_BY = time(15, 14), time(15, 15)
 SESSION_END = time(15, 30)
 SESSION_MIN, YEAR_DAYS = 375, 252
 DELTA = 0.16
@@ -94,13 +94,13 @@ RULES = {
     "roll_out": ("Management", "Roll out", "Roll a side out as soon as its 1SD level passes the short: a short is never left inside the expected move"),
     "roll_in": ("Management", "Roll in", "Roll a side in when its short is 75+ pts beyond its 1SD level, for a net credit: only back to 75 pts beyond it"),
     "roll_wall": ("Management", "Roll when a wall moves", "Roll a side out when its OI wall moves past the short"),
-    "late_exit": ("Management", "Close a threatened side after 14:30", "No rolls after 14:30: a threatened side is closed instead"),
+    "late_exit": ("Management", "Close a threatened side after 15:00", "No rolls after 15:00: a threatened side is closed instead"),
     "loss_cap": ("Management", "Daily loss cap", "Close everything when the day's P&L reaches −CONDOR_LOSS_CAP"),
 }
 CANDIDATES = ("cand_delta", "cand_sd", "cand_wall")
 LOCKED = ("Expiry day only (0DTE)", "1 lot, fixed wings", "Entry 09:45–10:15", "1SD: A vs B cross-check",
           "Strikes in the chain with two-sided quotes", "Wings bought first, shorts closed first",
-          "Square-off from 15:00, all closed by 15:15")
+          "Square-off from 15:14, all closed by 15:15")
 RULES_KEY = "condor_rules"
 
 WAITING, OPEN, SKIPPED, CLOSED, STOPPED, FAILED = "WAITING", "OPEN", "SKIPPED", "CLOSED", "STOPPED", "FAILED"
@@ -993,7 +993,7 @@ def _manage(day: str, u: str, rec: dict, pos: dict, now: datetime) -> None:
         _exit_all(day, u, mode, STOPPED, f"Loss cap (₹{pl['total']:,.0f})", now)
         return
     if now.time() >= EXIT_FROM:
-        _exit_all(day, u, mode, CLOSED, "Time exit (15:00)", now)
+        _exit_all(day, u, mode, CLOSED, "Time exit (15:14)", now)
         return
     if not _nse().is_open(now) or _time.monotonic() - mem["retarget_at"] < RETARGET_SEC:
         return
@@ -1031,7 +1031,7 @@ def _retarget(day: str, u: str, rec: dict, pos: dict, mode: str, now: datetime) 
                   else None)
         if now.time() >= ROLL_UNTIL:
             if threat and rules["late_exit"]:
-                _exit_side(day, u, mode, opt, f"after 14:30, {threat}")
+                _exit_side(day, u, mode, opt, f"after 15:00, {threat}")
             continue
         sig, why = None, None
         if level == "out" and rules["roll_out"]:
@@ -1294,7 +1294,7 @@ def status(u: str = UNDERLYING) -> dict:
                                "on": v} for (k, (g, n, d)), v in zip(RULES.items(), get_rules(u).values())],
             "locked_rules": [r.replace("1 lot, fixed wings", f"1 lot, {spec['wing']}-point wings") for r in LOCKED],
             "rules": {"loss_cap": cap, "lots": LOTS, "wing": spec["wing"], "step": spec["step"],
-                      "entry": "09:45-10:15", "roll_until": "14:30", "exit": "15:00-15:15", "pop_min": POP_MIN * 100,
+                      "entry": "09:45-10:15", "roll_until": "15:00", "exit": "15:14-15:15", "pop_min": POP_MIN * 100,
                       "out_buffer": spec["out"], "in_buffer": spec["in"], "cooldown_min": COOLDOWN_MIN,
                       "vix_band": VIX_BAND, "vix_rise_max": VIX_RISE_MAX, "ivp_band": IVP_BAND, "delta": DELTA,
                       "exchange": spec["exchange"], "expiry": spec["expiry"]}}

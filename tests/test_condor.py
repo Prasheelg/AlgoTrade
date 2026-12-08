@@ -249,9 +249,9 @@ def test_paper_day_entry_roll_and_time_exit(mkt):
     run(mkt, 10, 41)
     assert shorts(day)["CE"] == after["CE"]
 
-    # 15:00: everything squared off, shorts bought back before the wings are sold
+    # 15:14: everything squared off, shorts bought back before the wings are sold
     mkt.spot = 25900
-    run(mkt, 15, 0)
+    run(mkt, 15, 14)
     assert not condor.position(day)
     rec = condor.get_day(day)
     assert rec["status"] == condor.CLOSED and rec["pnl"] is not None
@@ -259,7 +259,7 @@ def test_paper_day_entry_roll_and_time_exit(mkt):
     assert [f["action"] for f in last] == ["BUY", "BUY", "SELL", "SELL"]
     pl = condor.pnl(day, {})
     assert pl["total"] == pytest.approx(rec["pnl"]) and pl["charges"] > 0
-    run(mkt, 15, 5)                                       # the day is over: no new trade
+    run(mkt, 15, 15)                                      # the day is over: no new trade
     assert not condor.position(day)
 
 

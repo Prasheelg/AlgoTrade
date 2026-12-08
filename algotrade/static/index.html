@@ -4160,7 +4160,7 @@ optEl("cdCloseCE").onclick = () => cdClose({ side: "CE" }, "Close the CALL side 
 optEl("cdClosePE").onclick = () => cdClose({ side: "PE" }, "Close the PUT side now?\n\nThe short put is bought back first, then the put wing is sold.");
 optEl("cdLegs").onclick = e => {
   const b = e.target.closest("button[data-close-leg]"); if (!b) return;
-  cdClose({ tsym: b.dataset.closeLeg }, `Buy back ${b.dataset.closeLeg} now?\n\nIts wing stays open (it only limits risk) until you close it or the 15:00 exit.`);
+  cdClose({ tsym: b.dataset.closeLeg }, `Buy back ${b.dataset.closeLeg} now?\n\nIts wing stays open (it only limits risk) until you close it or the 15:14 exit.`);
 };
 optEl("cdExitBtn").onclick = async () => {
   if (!confirm(`Close every ${cd.u} condor leg now (shorts first, then wings)?`)) return;
