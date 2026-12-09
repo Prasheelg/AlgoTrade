@@ -232,3 +232,100 @@ def test_order_other_failure_is_not_retried(order_neo):
                                       ("Server disconnected", False)])
 def test_auth_error_detection(msg, auth):
     assert broker._auth_error(msg) is auth
+
+
+# ---- one session for every process (data/.kotak_session.db) -----------------------------------------
+
+class TokenNeo(FakeNeo):
+    """FakeNeo whose MPIN validation sets session tokens on .configuration, as the real SDK does."""
+    logins = 0
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.configuration = type("Cfg", (), {})()
+
+    def totp_validate(self, mpin=None):
+        TokenNeo.logins += 1
+        self.configuration.edit_token = f"tok{TokenNeo.logins}"
+        self.configuration.edit_sid = f"sid{TokenNeo.logins}"
+        self.configuration.base_url = "https://example.invalid"
+        self.configuration.data_center = None   # not a string: not stored
+        return super().totp_validate(mpin)
+
+
+@pytest.fixture
+def shared(neo, monkeypatch):
+    monkeypatch.setattr(neo_api_client, "NeoAPI", TokenNeo)
+    TokenNeo.logins = 0
+    return TokenNeo
+
+
+def _other_process(monkeypatch):
+    """What another process sees: no session of its own, the same data folder."""
+    monkeypatch.setattr(broker, "_session", {"client": None, "day": None, "name": None, "at": None, "how": None})
+
+
+def test_another_process_uses_the_stored_session_without_logging_in(shared, monkeypatch):
+    first = broker.login()
+    _other_process(monkeypatch)
+    second = broker.login()
+    assert second is not first and shared.logins == 1
+    assert (second.configuration.edit_token, second.configuration.edit_sid) == ("tok1", "sid1")
+    assert second.configuration.base_url == "https://example.invalid"
+    assert not any(c[0] == "totp_login" for c in second.calls)
+    assert broker._session["name"] == "TEST USER" and broker.session_info()["how"] == "automatic"
+
+
+def test_refused_session_takes_the_newer_one_another_process_made(shared, monkeypatch):
+    broker.login()                                   # process A: tok1
+    a = dict(broker._session)
+    _other_process(monkeypatch)
+    broker.login()                                   # process B shares tok1
+    b = dict(broker._session)
+    broker._session.update(a)
+    broker.login(force=True)                         # A's call was refused: A logs in again (tok2)
+    assert shared.logins == 2
+    broker._session.update(b)
+    client = broker.login(force=True)                # B's tok1 is refused too: it takes tok2, no third login
+    assert client.configuration.edit_token == "tok2" and shared.logins == 2
+
+
+def test_refused_session_with_nothing_newer_logs_in(shared, monkeypatch):
+    broker.login()
+    _other_process(monkeypatch)
+    broker.login()
+    assert broker.login(force=True).configuration.edit_token == "tok2" and shared.logins == 2
+
+
+def test_yesterdays_stored_session_is_not_used(shared, monkeypatch):
+    broker.login()
+    _other_process(monkeypatch)
+    real = broker._today
+    monkeypatch.setattr(broker, "_today", lambda: real() + __import__("datetime").timedelta(days=1))
+    assert broker.login().configuration.edit_token == "tok2"
+
+
+def test_logout_clears_the_shared_session(shared, monkeypatch):
+    broker.login()
+    broker.logout()
+    _other_process(monkeypatch)
+    assert broker.login().configuration.edit_token == "tok2"
+
+
+def test_stored_session_holds_no_credentials_and_is_not_in_signals_db(shared, tmp_path):
+    broker.login()
+    raw = (tmp_path / broker.SESSION_FILE).read_bytes()
+    assert b"tok1" in raw
+    for secret in ("4321", SECRET, "287082", "+919999999999"):
+        assert secret.encode() not in raw
+    assert b"tok1" not in config.STATE_DB.read_bytes()
+
+
+def test_manual_login_is_shared(shared, monkeypatch):
+    monkeypatch.setattr(config, "KOTAK_TOTP_SECRET", "")
+    info = broker.manual_login("123456")
+    assert info["logged_in"] and info["how"] == "dashboard"
+    _other_process(monkeypatch)
+    assert broker.login().configuration.edit_token == "tok1"   # no TOTP secret, but today's session is shared
+    with pytest.raises(ValueError):
+        broker.manual_login("12ab")

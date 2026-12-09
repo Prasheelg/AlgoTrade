@@ -154,7 +154,7 @@ def _isolation(monkeypatch, tmp_path):
                      KOTAK_TOTP_SECRET="", HIDDEN_MARKETS=set()).items():
         monkeypatch.setattr(config, k, v)
     from algotrade import broker
-    monkeypatch.setattr(broker, "_session", {"client": None, "day": None, "name": None})
+    monkeypatch.setattr(broker, "_session", {"client": None, "day": None, "name": None, "at": None, "how": None})
     assert markets.MARKETS["IN"].capital == 100000.0
     assert markets.MARKETS["US"].capital == 10000.0
     yield

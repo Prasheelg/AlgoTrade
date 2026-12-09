@@ -104,7 +104,15 @@ Stop loss = 1.5 × ATR from the entry (or a zone / level stop); one target at 1.
 Filters: price ≥ ₹50 and 20-day average turnover ≥ ₹5 Cr. Alerts are de-duplicated per symbol, side and day (`data/signals.db`).
 
 ## NR7 index breakout
-Moved to its own app, **NR7 Trader** (`G:/Prasheel/Projects/NR7-Trader`), with its dashboard, Kotak login, auto-trade and the Android app.
+**NR7 Trader** (`nr7trader/`, once its own app in `G:/Prasheel/Projects/NR7-Trader`) runs inside the dashboard:
+`run.bat --ui` / `python main.py --ui` also serves it on its own page at http://127.0.0.1:8060 (nr7.trendywork.in on
+the server), with its tracker and order bot, on AlgoTrade's Kotak session (one login a day for both). Its data is
+in `data/nr7/`; its settings (`NR7_AUTO_INDICES`, `NR7_AUTO_LOTS`, `NR7_OPTION_MIN_DAYS`) and `NR7_PORT` /
+`NR7_HOST` go in this `.env`, and `NR7=false` leaves it out. Its commands run from this folder:
+`python -m nr7trader --check` (auto-trade pre-flight), `--login`, `--backtest`, `--history`, `--test-telegram`.
+It doesn't start where the old `nr7-trader` service is still installed (two bots would trade the same setups): on
+the server, `python migrate_nr7.py` in the aws folder moves its data across and removes that service, once.
+The NR7 phone app (Flutter, no server) stays in the NR7-Trader repo.
 
 ## Dashboard scans
 From the dashboard you can run a scan with your own settings for that run: timeframe (5 min, 15 min, 30 min,
@@ -196,6 +204,13 @@ so orders can be placed without you. Add to `.env`: `KOTAK_MOBILE` (with +91), `
 text version of the QR code; if TOTP is already set up and the key wasn't saved, register it again to see it).
 Then run `run.bat --kotak-check`: it logs in and shows your funds, holdings and today's orders, and saves the raw
 responses to `data/kotak_account_check.json`. It places no orders.
+
+**One session for everything.** The dashboard, the scanner it starts, NR7 Trader and CLI commands share one Kotak
+session a day, kept in `data/.kotak_session.db` (not in `signals.db`, so not in its backups; it holds the day's
+session tokens, no credentials). A process that needs Kotak uses today's stored session; only one process logs in
+at a time, and one whose session is refused takes the newer session another process made before logging in again.
+Separate logins used to come in a burst at start (Kotak's 429 "too many requests") and then knock each other's
+session out all day ("Kotak limits failed; logging in again"). That warning now includes Kotak's reply.
 
 **If orders fail with "unauthorized"** while the login and account reads work, Kotak is refusing order access
 for the API: usually the PC's internet IP isn't registered for Trade API orders (shown by `run.bat --kotak-check`;
@@ -581,7 +596,7 @@ deleted), and started and stopped **by hand** from the power page, so no PC is n
 From `G:\Prasheel\Projects\aws` (optional now): **Start AlgoTrade.bat** starts it and opens the dashboard,
 **Stop AlgoTrade.bat** stops it (`--delete` backs up and deletes it, the old behaviour), and `--fresh` replaces it
 with a new server (backed up to S3 first). A new server clones this repo from GitHub, gets the `.env` files and the
-Cloudflare Tunnel from that folder, and runs `algotrade`, `nr7-trader` and `cloudflared` as services. A new server
+Cloudflare Tunnel from that folder, and runs `algotrade` (NR7 Trader inside it) and `cloudflared` as services. A new server
 needs the git-pull drop-in again (`/etc/systemd/system/algotrade.service.d/git-pull.conf`); the power page finds it
 by its tag.
 - **https://algo.trendywork.in**: Cloudflare Access login (email one-time PIN), then `DASHBOARD_PIN`; orders work

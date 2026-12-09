@@ -8,3 +8,4 @@ kotakneoapi==3.0.13
 pywebpush>=2.0
 openpyxl>=3.1
 scikit-learn>=1.4
+cryptography>=42      # NR7 Trader: verifies Cloudflare Access tokens (RS256)

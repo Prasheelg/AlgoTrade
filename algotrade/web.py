@@ -1540,6 +1540,8 @@ def serve(host: str = "127.0.0.1", port: int = 8050) -> None:
     oiflow.start()
     from . import condor
     condor.start()            # 0DTE iron condor on NIFTY, BANKNIFTY and SENSEX (paper by default)
+    import nr7trader.web
+    nr7trader.web.start(host)  # NR7 Trader on its own page (port 8060), on this process's Kotak session
     log.info("Dashboard running at http://%s:%d", host, port)
     # Flask logs every request; the page polls constantly, so keep only warnings and errors
     logging.getLogger("werkzeug").setLevel(logging.WARNING)
