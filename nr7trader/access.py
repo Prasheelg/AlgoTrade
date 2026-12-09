@@ -17,6 +17,7 @@ import hmac
 import ipaddress
 import logging
 import secrets
+import sys
 import time
 from datetime import timedelta
 
@@ -32,6 +33,7 @@ MIN_PIN = 6
 SESSION_DAYS = 30
 # Reachable without a login: the login page itself
 OPEN_PATHS = ("/login", "/api/login")
+MOUNT = "/nr7"   # where AlgoTrade's dashboard serves NR7
 _fails = {"n": 0, "until": 0.0}
 
 
@@ -45,7 +47,8 @@ def _secret() -> bytes:
 
 def setup(app) -> None:
     app.secret_key = _secret()
-    app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Strict",
+    # its own cookie name: inside AlgoTrade's dashboard (/nr7/) it shares the site with AlgoTrade's "session" cookie
+    app.config.update(SESSION_COOKIE_NAME="nr7_session", SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Strict",
                       PERMANENT_SESSION_LIFETIME=timedelta(days=SESSION_DAYS))
     app.before_request(_gate)
 
@@ -113,7 +116,21 @@ def pin_ok() -> bool:
 
 
 def logged_in() -> bool:
-    return pin_ok() and session.get("pin") == _pin_tag()
+    return pin_ok() and (session.get("pin") == _pin_tag() or _dashboard_login())
+
+
+def _dashboard_login() -> bool:
+    """Inside AlgoTrade's dashboard (/nr7/): a device logged in to the dashboard is logged in here too (the same
+    DASHBOARD_PIN). Read from AlgoTrade's own signed cookie, checked with its key."""
+    aw = sys.modules.get("algotrade.web")
+    if aw is None or request.script_root != MOUNT:
+        return False
+    from algotrade import access as dashboard
+    try:
+        s = aw.app.session_interface.open_session(aw.app, request)
+    except Exception:
+        return False
+    return bool(s) and dashboard.pin_ok() and s.get("pin") == dashboard._pin_tag()
 
 
 def can_trade() -> bool:
@@ -153,7 +170,7 @@ def _gate():
         return None
     if request.path.startswith("/api/"):
         return jsonify({"error": "Log in first", "login": True}), 401
-    return redirect("/login")
+    return redirect(request.script_root + "/login")
 
 
 def login(pin: str) -> tuple[bool, str]:

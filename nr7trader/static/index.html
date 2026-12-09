@@ -159,7 +159,7 @@ async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} :
     {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
   const j = await r.json().catch(() => ({error: `HTTP ${r.status}`}));
-  if (r.status === 401 && j.login) { location.href = "/login"; throw new Error("login"); }
+  if (r.status === 401 && j.login) { location.href = "login"; throw new Error("login"); }
   if (!r.ok || j.error) throw new Error(j.error || `HTTP ${r.status}`);
   return j;
 }
@@ -201,7 +201,7 @@ function renderKotak() {
     $("#kRefresh").onclick = e => loadFunds(e.target);
     $("#kLogout").onclick = e => act(e.target, async () => {
       if (!confirm("Log out of Kotak? Auto-trade is switched off with it.")) return;
-      S = await api("/api/kotak/logout", {}); renderStatus(); toast("Logged out");
+      S = await api("api/kotak/logout", {}); renderStatus(); toast("Logged out");
     });
     loadFunds();
     return;
@@ -210,7 +210,7 @@ function renderKotak() {
   if (k.auto_login) {
     box.innerHTML = `<div class="loginbox">${err}<span class="muted small">The app logs in by itself with the TOTP secret in .env.</span>
       <button class="primary" id="kAuto">Log in now</button></div>`;
-    $("#kAuto").onclick = e => act(e.target, async () => { S = await api("/api/kotak/login", {}); renderStatus(); toast("Logged in"); });
+    $("#kAuto").onclick = e => act(e.target, async () => { S = await api("api/kotak/login", {}); renderStatus(); toast("Logged in"); });
     return;
   }
   box.innerHTML = `<form class="loginbox" id="kForm" autocomplete="off">${err}
@@ -219,14 +219,14 @@ function renderKotak() {
     ${k.mpin_saved ? "" : `<input id="kMpin" type="password" inputmode="numeric" maxlength="6" placeholder="MPIN" aria-label="MPIN">`}
     <button class="primary" id="kGo">Log in to Kotak</button></form>`;
   $("#kForm").onsubmit = e => { e.preventDefault(); act($("#kGo"), async () => {
-    S = await api("/api/kotak/login", {code: $("#kCode").value, mpin: $("#kMpin")?.value});
+    S = await api("api/kotak/login", {code: $("#kCode").value, mpin: $("#kMpin")?.value});
     document.activeElement.blur(); renderStatus(); toast("Logged in to Kotak");
   }); };
 }
 
 async function loadFunds(btn) {
   await act(btn, async () => {
-    const f = await api("/api/kotak/funds");
+    const f = await api("api/kotak/funds");
     const el = $("#funds"); if (!el) return;
     el.innerHTML = `<div class="stat"><b>${rs(f.available)}</b><span>Funds available</span></div>
       <div class="stat"><b>${rs(f.margin_used)}</b><span>Margin used</span></div>`;
@@ -238,7 +238,7 @@ $("#autotrade").onchange = e => act(null, async () => {
   if (on && !confirm("Switch Auto-trade ON? With Trade on too, NR7 triggers buy real options in your Kotak account.")) {
     e.target.checked = false; return;
   }
-  try { S = await api("/api/trading", {enabled: on}); }
+  try { S = await api("api/trading", {enabled: on}); }
   finally { refreshStatus(); }
   toast(on ? "Auto-trade ON" : "Auto-trade OFF");
 });
@@ -313,7 +313,7 @@ document.addEventListener("click", e => {
   const key = e.target.dataset?.close;
   if (!key) return;
   if (!confirm(`Close the NR7 trade ${key} now? An open option is sold at the market (limit just under the bid).`)) return;
-  act(e.target, async () => { V = await api("/api/nr7/auto/close", {key}); renderNR7(); toast("Done"); });
+  act(e.target, async () => { V = await api("api/nr7/auto/close", {key}); renderNR7(); toast("Done"); });
 });
 
 for (const el of document.querySelectorAll("[data-set]")) {
@@ -321,18 +321,18 @@ for (const el of document.querySelectorAll("[data-set]")) {
     const on = el.checked;
     if (el.dataset.set === "trade" && on && !confirm("Switch Trade (real orders) ON? Each NR7 trigger on " +
         V.auto.indices.join(", ") + " buys an option in your Kotak account while Auto-trade is on.")) { el.checked = false; return; }
-    try { V = await api("/api/nr7/settings", {[el.dataset.set]: on}); } finally { renderNR7(); }
+    try { V = await api("api/nr7/settings", {[el.dataset.set]: on}); } finally { renderNR7(); }
   });
 }
-$("#saveSkip").onclick = e => act(e.target, async () => { V = await api("/api/nr7/settings", {skip_days: $("#skipDays").value}); renderNR7(); toast("Saved"); });
+$("#saveSkip").onclick = e => act(e.target, async () => { V = await api("api/nr7/settings", {skip_days: $("#skipDays").value}); renderNR7(); toast("Saved"); });
 $("#scanNow").onclick = e => act(e.target, async () => {
-  V = await api("/api/nr7/scan", {}); renderNR7(); toast(V.made ? `${V.made} new setup${V.made === 1 ? "" : "s"}` : "No new NR7");
+  V = await api("api/nr7/scan", {}); renderNR7(); toast(V.made ? `${V.made} new setup${V.made === 1 ? "" : "s"}` : "No new NR7");
 });
-$("#runBacktest").onclick = e => act(e.target, async () => { V = await api("/api/nr7/backtest", {}); renderNR7(); toast("Backtest done"); });
+$("#runBacktest").onclick = e => act(e.target, async () => { V = await api("api/nr7/backtest", {}); renderNR7(); toast("Backtest done"); });
 
 $("#loadHistory").onclick = e => act(e.target, async () => {
   $("#history").textContent = "Loading…";
-  const h = await api(`/api/nr7/history?months=${$("#months").value}`);
+  const h = await api(`api/nr7/history?months=${$("#months").value}`);
   const tot = h.total;
   const stats = `<div class="stats" style="margin-bottom:12px">
     <div class="stat"><b>${tot.trades || 0}</b><span>closed trades (${tot.wins || 0} won)</span></div>
@@ -350,8 +350,8 @@ $("#loadHistory").onclick = e => act(e.target, async () => {
      <tbody>${rows || `<tr><td colspan="10" class="empty">No setups in this period.</td></tr>`}</tbody></table></div>`;
 });
 
-async function refreshStatus() { try { S = await api("/api/status"); renderStatus(); } catch (e) { if (e.message !== "login") console.warn(e); } }
-async function refreshNR7() { try { V = await api("/api/nr7"); renderNR7(); } catch (e) { if (e.message !== "login") toast(e.message, true); } }
+async function refreshStatus() { try { S = await api("api/status"); renderStatus(); } catch (e) { if (e.message !== "login") console.warn(e); } }
+async function refreshNR7() { try { V = await api("api/nr7"); renderNR7(); } catch (e) { if (e.message !== "login") toast(e.message, true); } }
 refreshStatus(); refreshNR7();
 setInterval(refreshStatus, 10000);
 setInterval(refreshNR7, 30000);

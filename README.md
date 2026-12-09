@@ -106,7 +106,9 @@ Filters: price ≥ ₹50 and 20-day average turnover ≥ ₹5 Cr. Alerts are de-
 ## NR7 index breakout
 **NR7 Trader** (`nr7trader/`, once its own app in `G:/Prasheel/Projects/NR7-Trader`) runs inside the dashboard:
 `run.bat --ui` / `python main.py --ui` also serves it on its own page at http://127.0.0.1:8060 (nr7.trendywork.in on
-the server), with its tracker and order bot, on AlgoTrade's Kotak session (one login a day for both). Its data is
+the server), with its tracker and order bot, on AlgoTrade's Kotak session (one login a day for both). The
+dashboard's **NR7** tab (key N) shows that page inside the dashboard (served at `/nr7/`, so it works through
+algo.trendywork.in and the phone app too); a device logged in to the dashboard is logged in to it. Its data is
 in `data/nr7/`; its settings (`NR7_AUTO_INDICES`, `NR7_AUTO_LOTS`, `NR7_OPTION_MIN_DAYS`) and `NR7_PORT` /
 `NR7_HOST` go in this `.env`, and `NR7=false` leaves it out. Its commands run from this folder:
 `python -m nr7trader --check` (auto-trade pre-flight), `--login`, `--backtest`, `--history`, `--test-telegram`.

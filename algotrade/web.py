@@ -1522,6 +1522,25 @@ def journal_image(name):
     return send_from_directory(journal.image_dir(), name)
 
 
+def mount_nr7(host: str = "127.0.0.1") -> bool:
+    """Start NR7 Trader (on this process's Kotak session) and serve its page at /nr7/ too, for the dashboard's NR7
+    tab. Its own gate guards it there: a device logged in to this dashboard is logged in to it."""
+    import nr7trader.web
+    if not nr7trader.web.start(host):
+        return False
+    from werkzeug.middleware.dispatcher import DispatcherMiddleware
+    app.wsgi_app = DispatcherMiddleware(app.wsgi_app, {"/nr7": nr7trader.web.app})
+    return True
+
+
+@app.get("/nr7/")
+def nr7_off():
+    """Reached only when NR7 isn't mounted (NR7=false, or the old NR7-Trader service is still installed)."""
+    return ("<!doctype html><meta charset=utf-8><body style='font:15px system-ui;padding:24px;color:#555'>"
+            "NR7 Trader isn't running in this dashboard (NR7=false in .env, or the separate NR7-Trader app is still "
+            "installed: see the README).</body>"), 200
+
+
 def serve(host: str = "127.0.0.1", port: int = 8050) -> None:
     from . import settings, tgcommands
     settings.apply()
@@ -1540,8 +1559,7 @@ def serve(host: str = "127.0.0.1", port: int = 8050) -> None:
     oiflow.start()
     from . import condor
     condor.start()            # 0DTE iron condor on NIFTY, BANKNIFTY and SENSEX (paper by default)
-    import nr7trader.web
-    nr7trader.web.start(host)  # NR7 Trader on its own page (port 8060), on this process's Kotak session
+    mount_nr7(host)           # NR7 Trader: its own page (port 8060) and the dashboard's NR7 tab (/nr7/)
     log.info("Dashboard running at http://%s:%d", host, port)
     # Flask logs every request; the page polls constantly, so keep only warnings and errors
     logging.getLogger("werkzeug").setLevel(logging.WARNING)

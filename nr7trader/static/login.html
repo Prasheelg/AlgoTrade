@@ -44,9 +44,9 @@
     const go = document.getElementById("go"), err = document.getElementById("err");
     go.disabled = true; err.textContent = "";
     try {
-      const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" },
+      const r = await fetch("api/login", { method: "POST", headers: { "Content-Type": "application/json" },
                                             body: JSON.stringify({ pin: document.getElementById("pin").value }) });
-      if (r.ok) { location.replace("/"); return; }
+      if (r.ok) { location.replace("./"); return; }
       err.textContent = (await r.json()).error || "Could not log in";
     } catch (x) { err.textContent = "Can't reach the dashboard. Is the PC on and Tailscale connected?"; }
     go.disabled = false;

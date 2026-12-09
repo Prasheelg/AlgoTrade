@@ -33,13 +33,15 @@ def _refused():
 
 @app.get("/")
 def index():
+    if request.script_root and not request.environ.get("PATH_INFO"):   # /nr7 -> /nr7/ (the page's links are relative)
+        return redirect(request.script_root + "/")
     return send_from_directory(STATIC, "index.html")
 
 
 @app.get("/login")
 def login_page():
     if access.is_local() or access.logged_in():
-        return redirect("/")
+        return redirect(request.script_root + "/")
     return send_from_directory(STATIC, "login.html")
 
 
@@ -244,17 +246,18 @@ def _first_login() -> None:
 OLD_SERVICE = Path("/etc/systemd/system/nr7-trader.service")   # the separate NR7-Trader app on the AWS server
 
 
-def start(host: str = "127.0.0.1") -> None:
+def start(host: str = "127.0.0.1") -> bool:
     """Run NR7 Trader in the background of AlgoTrade's dashboard: its page on NR7_PORT (8060), on NR7_HOST or else
-    the dashboard's own host, with its tracker and bot. NR7=false in .env leaves it out."""
+    the dashboard's own host, with its tracker and bot. NR7=false in .env leaves it out. True if it was started
+    (the dashboard then also serves the page at /nr7/)."""
     if not config.ENABLED:
         log.info("NR7 Trader is off (NR7=false)")
-        return
+        return False
     if OLD_SERVICE.exists():
         log.warning("NR7 Trader not started here: the separate NR7-Trader app is still installed as a service (%s). "
                     "Two would trade the same setups. Move its data and remove it (aws/migrate_nr7.py), then restart.",
                     OLD_SERVICE)
-        return
+        return False
 
     def run():
         try:
@@ -262,6 +265,7 @@ def start(host: str = "127.0.0.1") -> None:
         except Exception:
             log.exception("NR7 Trader stopped (is port %d in use, e.g. by the old NR7-Trader app?)", config.PORT)
     threading.Thread(target=run, name="nr7", daemon=True).start()
+    return True
 
 
 def serve(host: str = config.HOST or "127.0.0.1", port: int = config.PORT) -> None:
